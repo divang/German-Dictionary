@@ -343,23 +343,36 @@ function PronunciationCheckModal({ target, onClose }: PronunciationCheckModalPro
   const handlePlayUserRecording = (audioUrl: string) => {
     stopCurrentAudio();
     if (userAudioRef.current) {
+      userAudioRef.current.onended = null;
+      userAudioRef.current.onerror = null;
       userAudioRef.current.pause();
       userAudioRef.current = null;
     }
     const audio = new Audio(audioUrl);
+    audio.setAttribute('playsinline', 'true');
+    audio.setAttribute('webkit-playsinline', 'true');
     userAudioRef.current = audio;
     setIsPlayingUserClip(true);
-    audio.onended = () => {
+    let watchdog: number | null = window.setTimeout(() => {
+      if (userAudioRef.current === audio) {
+        audio.pause();
+        userAudioRef.current = null;
+      }
       setIsPlayingUserClip(false);
-      userAudioRef.current = null;
+    }, 20_000);
+    const finish = () => {
+      if (watchdog !== null) {
+        window.clearTimeout(watchdog);
+        watchdog = null;
+      }
+      setIsPlayingUserClip(false);
+      if (userAudioRef.current === audio) {
+        userAudioRef.current = null;
+      }
     };
-    audio.onerror = () => {
-      setIsPlayingUserClip(false);
-      userAudioRef.current = null;
-    };
-    void audio.play().catch(() => {
-      setIsPlayingUserClip(false);
-    });
+    audio.onended = finish;
+    audio.onerror = finish;
+    void audio.play().catch(finish);
   };
 
   const evaluateRecordedBlob = async (

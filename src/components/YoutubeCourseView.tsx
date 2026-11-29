@@ -108,6 +108,7 @@ export function YoutubeCourseView({
 
   // Audio playback feedback
   const [playingAudioKey, setPlayingAudioKey] = useState<string | null>(null);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
 
   // Personal notes editor state
   const [draftNotes, setDraftNotes] = useState('');
@@ -262,8 +263,15 @@ export function YoutubeCourseView({
 
   const handlePlayAudio = async (key: string, germanText: string, slow: boolean) => {
     setPlayingAudioKey(key);
-    await playGermanAudio(germanText, { slow });
-    setPlayingAudioKey((curr) => (curr === key ? null : curr));
+    setAudioNotice(null);
+    try {
+      const result = await playGermanAudio(germanText, { slow });
+      if (result.error) {
+        setAudioNotice(result.error);
+      }
+    } finally {
+      setPlayingAudioKey((curr) => (curr === key ? null : curr));
+    }
   };
 
   const handleNotesChange = (value: string) => {
@@ -829,6 +837,22 @@ export function YoutubeCourseView({
         <div ref={lessonContentRef} className="min-w-0 space-y-5">
           {/* Active Lesson Header & Video Card */}
           <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            {audioNotice && (
+              <div
+                role="status"
+                className="rounded-xl p-3 bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-2"
+              >
+                <span>{audioNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setAudioNotice(null)}
+                  aria-label="Dismiss audio notice"
+                  className="text-amber-700 hover:text-amber-950 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium">

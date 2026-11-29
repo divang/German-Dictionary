@@ -218,6 +218,8 @@ async function generatePronunciationWithFailover(
   throw lastError ?? new Error('Unable to generate pronunciation breakdown.');
 }
 
+let ttsGlobalRateLimitUntil = 0;
+
 async function generateTtsWithRetry(
   ai: GoogleGenAI,
   text: string,
@@ -225,9 +227,13 @@ async function generateTtsWithRetry(
   ipa?: string,
 ): Promise<string | undefined> {
   const attempts = buildGermanTtsAttempts({ text, slow, ipa });
+  const rateLimitedModels = new Set<string>();
 
   let lastError: unknown;
   for (const attempt of attempts) {
+    if (rateLimitedModels.has(attempt.model)) {
+      continue;
+    }
     if (attempt.waitBeforeMs > 0) {
       await delay(attempt.waitBeforeMs);
     }
@@ -267,9 +273,19 @@ async function generateTtsWithRetry(
     } catch (err) {
       lastError = err;
       const errMsg = err instanceof Error ? err.message : String(err);
-      // Stop early only on hard auth/permission errors; otherwise continue failover ladder
+      const errStatus =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: unknown }).status)
+          : undefined;
+
+      // Stop early on hard auth/permission errors
       if (errMsg.includes('API_KEY_INVALID') || errMsg.includes('PERMISSION_DENIED')) {
         throw err;
+      }
+      // If a model is rate-limited (429), skip remaining retries on that exact same model
+      // and move directly to the backup TTS model so mobile/iPad gestures stay fresh.
+      if (errStatus === 429 || errMsg.includes('RESOURCE_EXHAUSTED')) {
+        rateLimitedModels.add(attempt.model);
       }
     }
   }
@@ -1639,6 +1655,14 @@ async function startServer() {
       return;
     }
 
+    if (Date.now() < ttsGlobalRateLimitUntil) {
+      res.status(429).json({
+        error: 'Audio service is temporarily busy (rate limit). Please try again in a moment.',
+        errorCode: 'RATE_LIMITED',
+      });
+      return;
+    }
+
     const ai = createGeminiClient();
     if (!ai) {
       res.status(503).json({ error: 'Audio service is unavailable because the API key is not configured.' });
@@ -1669,12 +1693,15 @@ async function startServer() {
 
       let userError = 'Unable to synthesize native German audio right now.';
       let errorCode = 'TTS_UPSTREAM_ERROR';
+      let httpStatus = 502;
       if (rawMsg.includes('API_KEY_INVALID') || rawMsg.includes('PERMISSION_DENIED') || status === 403) {
         userError = 'Native German TTS requires a valid Gemini API key in Settings > Secrets.';
         errorCode = 'API_KEY_OR_PERMISSION';
       } else if (status === 429 || rawMsg.includes('RESOURCE_EXHAUSTED')) {
         userError = 'Audio service is temporarily busy (rate limit). Please try again in a moment.';
         errorCode = 'RATE_LIMITED';
+        httpStatus = 429;
+        ttsGlobalRateLimitUntil = Date.now() + 20_000;
       } else if (status === 404 || rawMsg.includes('NOT_FOUND')) {
         userError = 'The configured German audio model was not found.';
         errorCode = 'MODEL_NOT_FOUND';
@@ -1683,7 +1710,7 @@ async function startServer() {
         errorCode = 'INVALID_ARGUMENT';
       }
 
-      res.status(502).json({
+      res.status(httpStatus).json({
         error: userError,
         errorCode,
       });
