@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth';
 import { A1CertificateView } from './components/A1CertificateView';
 import { BasicsHubView } from './components/BasicsHubView';
 import { EnglishToGermanView } from './components/EnglishToGermanView';
+import { GrammarHubView } from './components/GrammarHubView';
 import { Header, type AppView } from './components/Header';
 import { NearbyGermanView } from './components/NearbyGermanView';
 import {
@@ -923,6 +924,7 @@ export default function App() {
     { id: 'dictionary', label: 'Dictionary' },
     { id: 'en-to-de', label: 'English → German' },
     { id: 'basics', label: 'Basics' },
+    { id: 'grammar', label: 'Grammar' },
     { id: 'nearby', label: 'Nearby' },
     { id: 'sentences', label: 'Sentences' },
     { id: 'a1-certificate', label: 'A1 Certificate' },
@@ -1050,6 +1052,15 @@ export default function App() {
 
         {activeView === 'basics' && (
           <BasicsHubView
+            onLookupWordInDictionary={(word) => {
+              setQuery(word);
+              void handleDictionaryLookup(word);
+            }}
+          />
+        )}
+
+        {activeView === 'grammar' && (
+          <GrammarHubView
             onLookupWordInDictionary={(word) => {
               setQuery(word);
               void handleDictionaryLookup(word);

@@ -5,7 +5,6 @@ export type BasicsSubTab =
   | 'weekdays'
   | 'calendar'
   | 'pronouns'
-  | 'pos'
   | 'questions';
 
 export interface BasicsExampleWord {

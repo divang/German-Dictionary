@@ -4,6 +4,7 @@ export type AppView =
   | 'dictionary'
   | 'en-to-de'
   | 'basics'
+  | 'grammar'
   | 'nearby'
   | 'sentences'
   | 'a1-certificate'
@@ -22,6 +23,7 @@ export function Header({ activeView, savedCount, onNavigate, onRandomWord }: Hea
     { id: 'dictionary', label: 'Dictionary' },
     { id: 'en-to-de', label: 'English → German' },
     { id: 'basics', label: 'Basics' },
+    { id: 'grammar', label: 'Grammar' },
     { id: 'nearby', label: 'Nearby' },
     { id: 'sentences', label: 'Sentences' },
     { id: 'a1-certificate', label: 'A1 Certificate' },
@@ -44,7 +46,7 @@ export function Header({ activeView, savedCount, onNavigate, onRandomWord }: Hea
         {/* Zone 2: Concise single-line text navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-3 xl:gap-4 text-[13px] font-medium"
+          className="hidden lg:flex items-center gap-2.5 xl:gap-3.5 text-[13px] font-medium"
         >
           {navItems.map((item) => {
             const isActive = activeView === item.id;

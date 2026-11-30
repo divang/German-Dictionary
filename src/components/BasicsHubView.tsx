@@ -6,7 +6,6 @@ import {
   Clock,
   Hash,
   HelpCircle,
-  Layers,
   LayoutGrid,
   Loader2,
   Plus,
@@ -20,7 +19,6 @@ import {
   ALL_PRONOUNS,
   CALENDAR_LIST,
   CORE_NUMBERS,
-  PARTS_OF_SPEECH_GUIDES,
   PRONUNCIATION_RULES,
   QUESTION_WORDS,
   WEEKDAYS_LIST,
@@ -45,7 +43,6 @@ const SUB_TABS: { id: BasicsSubTab; label: string }[] = [
   { id: 'weekdays', label: 'Weekdays' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'pronouns', label: 'Pronouns' },
-  { id: 'pos', label: 'Parts of Speech' },
   { id: 'questions', label: 'Question Words' },
 ];
 
@@ -118,9 +115,6 @@ export function BasicsHubView({ onLookupWordInDictionary }: BasicsHubViewProps) 
 
   // 6. Pronouns filter
   const [pronounCategory, setPronounCategory] = useState<PronounCategory | 'all'>('nominative');
-
-  // 7. Parts of speech filter
-  const [selectedPosId, setSelectedPosId] = useState<string>('all');
 
   const handleSpeak = async (id: string, text: string, slow = false) => {
     const spoken = cleanSpokenGerman(text);
@@ -216,11 +210,6 @@ export function BasicsHubView({ onLookupWordInDictionary }: BasicsHubViewProps) 
     [pronounCategory],
   );
 
-  const filteredPosGuides = useMemo(() => {
-    if (selectedPosId === 'all') return PARTS_OF_SPEECH_GUIDES;
-    return PARTS_OF_SPEECH_GUIDES.filter((g) => g.id === selectedPosId);
-  }, [selectedPosId]);
-
   const monthsList = useMemo(
     () => CALENDAR_LIST.filter((c) => c.group === 'month'),
     [],
@@ -248,12 +237,12 @@ export function BasicsHubView({ onLookupWordInDictionary }: BasicsHubViewProps) 
               German Foundations · हिंदी सीखने वालों के लिए
             </p>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 mt-1">
-              German Basics &amp; Grammar Reference
+              German Basics Reference
             </h1>
             <p className="text-sm text-slate-600 mt-1 max-w-3xl">
               Master the German alphabet, pronunciation combinations, numbers, weekdays, calendar,
-              pronouns, parts of speech, and question words — every word and example sentence plays
-              clean German audio.
+              pronouns, and question words — every word and example sentence plays clean German
+              audio. For Nouns, Verb Cases &amp; Parts of Speech, open the Grammar tab above.
             </p>
           </div>
         </div>
@@ -1878,169 +1867,7 @@ export function BasicsHubView({ onLookupWordInDictionary }: BasicsHubViewProps) 
       )}
 
       {/* ================================================================= */}
-      {/* 7. PARTS OF SPEECH TECHNIQUES                                     */}
-      {/* ================================================================= */}
-      {activeTab === 'pos' && (
-        <section aria-label="German Parts of Speech Techniques" className="space-y-5">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center gap-2">
-              <Layers className="w-5 h-5 text-blue-700" aria-hidden="true" />
-              <h2 className="font-display text-xl font-semibold text-slate-900">
-                Parts of Speech Techniques (Wortarten)
-              </h2>
-            </div>
-            <p className="text-sm text-slate-600">
-              Practical shortcuts for German Nouns, Verbs, Adjectives, Adverbs, Articles,
-              Prepositions, and Conjunctions so you can build accurate sentences quickly.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedPosId('all')}
-                className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
-                  selectedPosId === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                All 7 Parts of Speech
-              </button>
-              {PARTS_OF_SPEECH_GUIDES.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setSelectedPosId(g.id)}
-                  className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
-                    selectedPosId === g.id
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {g.nameEnglish}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-5">
-            {filteredPosGuides.map((guide) => (
-              <article
-                key={guide.id}
-                className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div>
-                    <h3 className="font-display text-2xl font-semibold text-slate-900">
-                      {guide.nameEnglish}{' '}
-                      <span className="text-slate-400 font-normal">· {guide.nameGerman}</span>
-                    </h3>
-                    <p className="text-sm text-slate-600 mt-1">{guide.summary}</p>
-                  </div>
-                  <span className="font-devanagari text-sm font-semibold text-blue-700">
-                    {guide.devanagari}
-                  </span>
-                </div>
-
-                {/* Techniques */}
-                <div className="bg-blue-50/60 border border-blue-100 rounded-xl p-4 space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-800">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Key Techniques &amp; Memory Rules</span>
-                  </div>
-                  <ul className="space-y-2 text-sm text-slate-800 list-disc pl-5">
-                    {guide.keyTechniques.map((tip, i) => (
-                      <li key={i} className="leading-relaxed">
-                        {tip}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Examples */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {guide.examples.map((ex, i) => {
-                    const wKey = `pos-w-${guide.id}-${i}`;
-                    const sKey = `pos-s-${guide.id}-${i}`;
-                    return (
-                      <div
-                        key={`${guide.id}-${ex.german}-${i}`}
-                        className="bg-slate-50 border border-slate-200/90 rounded-lg p-3.5 flex flex-col justify-between gap-2.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex flex-wrap items-baseline gap-1.5">
-                              {ex.article && (
-                                <span className="text-xs text-slate-400">{ex.article}</span>
-                              )}
-                              <span className="font-display text-base font-semibold text-slate-900">
-                                {ex.german}
-                              </span>
-                            </div>
-                            <p className="font-devanagari text-xs text-blue-700 font-medium">
-                              {ex.devanagari}
-                            </p>
-                            <p className="text-xs text-slate-600 mt-0.5">
-                              {ex.english} · <span className="font-devanagari">{ex.hindi}</span>
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => void handleSpeak(wKey, ex.german, false)}
-                              aria-label={`Listen to ${ex.german}`}
-                              className="p-1.5 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-md bg-white border border-slate-200 text-blue-700 hover:bg-blue-50 shrink-0 cursor-pointer"
-                            >
-                              {playingId === wKey ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                              ) : (
-                                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              )}
-                            </button>
-                            <SpeakCheckButton
-                              targetText={ex.german}
-                              devanagari={ex.devanagari}
-                              variant="icon"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="bg-white border border-slate-200 rounded-md p-2.5 flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-medium text-slate-900 leading-snug">
-                              {ex.sentenceGerman}
-                            </p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              {ex.sentenceEnglish}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => void handleSpeak(sKey, ex.sentenceGerman, false)}
-                              aria-label={`Listen to example sentence for ${ex.german}`}
-                              className="p-1 min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded bg-slate-50 text-blue-700 hover:bg-blue-50 shrink-0 cursor-pointer"
-                            >
-                              {playingId === sKey ? (
-                                <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-                              ) : (
-                                <Volume2 className="w-3 h-3" aria-hidden="true" />
-                              )}
-                            </button>
-                            <SpeakCheckButton targetText={ex.sentenceGerman} variant="icon" />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ================================================================= */}
-      {/* 8. ALL QUESTION WORDS (W-FRAGEN)                                  */}
+      {/* 7. ALL QUESTION WORDS (W-FRAGEN)                                  */}
       {/* ================================================================= */}
       {activeTab === 'questions' && (
         <section aria-label="German Question Words" className="space-y-5">
