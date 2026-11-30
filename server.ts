@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { germanLexicon } from './server/lexiconIndex';
 import { buildGermanTtsAttempts } from './server/ttsHelper';
+import { registerYoutubeCinemaRoutes } from './server/youtubeCinemaRoutes';
 import {
   getEvaluationModelPlan,
   normalizeCheckMode,
@@ -2064,6 +2065,8 @@ async function startServer() {
       error: 'Could not generate a fresh exercise set right now. Please try again in a moment.',
     });
   });
+
+  registerYoutubeCinemaRoutes(app, createGeminiClient);
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

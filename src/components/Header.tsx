@@ -9,6 +9,7 @@ export type AppView =
   | 'sentences'
   | 'a1-certificate'
   | 'youtube-a1'
+  | 'video-cinema'
   | 'saved';
 
 interface HeaderProps {
@@ -21,13 +22,14 @@ interface HeaderProps {
 export function Header({ activeView, savedCount, onNavigate, onRandomWord }: HeaderProps) {
   const navItems: { id: AppView; label: string }[] = [
     { id: 'dictionary', label: 'Dictionary' },
-    { id: 'en-to-de', label: 'English → German' },
+    { id: 'en-to-de', label: 'EN → DE' },
     { id: 'basics', label: 'Basics' },
     { id: 'grammar', label: 'Grammar' },
     { id: 'nearby', label: 'Nearby' },
     { id: 'sentences', label: 'Sentences' },
-    { id: 'a1-certificate', label: 'A1 Certificate' },
-    { id: 'youtube-a1', label: 'Learn German YouTube' },
+    { id: 'a1-certificate', label: 'A1 Cert' },
+    { id: 'youtube-a1', label: 'YouTube A1' },
+    { id: 'video-cinema', label: 'Video Cinema' },
     { id: 'saved', label: savedCount > 0 ? `Revision (${savedCount})` : 'Revision' },
   ];
 

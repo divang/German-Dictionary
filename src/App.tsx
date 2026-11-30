@@ -16,6 +16,7 @@ import { SavedWordsView } from './components/SavedWordsView';
 import { SearchToolbar } from './components/SearchToolbar';
 import { SentenceTranslatorView } from './components/SentenceTranslatorView';
 import { WordListRail } from './components/WordListRail';
+import { YoutubeCinemaView } from './components/YoutubeCinemaView';
 import { YoutubeCourseView } from './components/YoutubeCourseView';
 import { PronunciationCheckProvider } from './context/PronunciationCheckContext';
 import { CURATED_WORDS } from './data/curatedWords';
@@ -928,7 +929,8 @@ export default function App() {
     { id: 'nearby', label: 'Nearby' },
     { id: 'sentences', label: 'Sentences' },
     { id: 'a1-certificate', label: 'A1 Certificate' },
-    { id: 'youtube-a1', label: 'Learn German YouTube' },
+    { id: 'youtube-a1', label: 'YouTube A1' },
+    { id: 'video-cinema', label: 'Video Cinema' },
     { id: 'saved', label: revisionCount > 0 ? `Revision (${revisionCount})` : 'Revision' },
   ];
 
@@ -1120,6 +1122,15 @@ export default function App() {
             onSignInGoogle={() => void handleSignInGoogle()}
             onSignOut={() => void handleSignOut()}
             onSaveLessonProgress={handleSaveYoutubeLessonProgress}
+            onLookupWordInDictionary={(word) => {
+              setQuery(word);
+              void handleDictionaryLookup(word);
+            }}
+          />
+        )}
+
+        {activeView === 'video-cinema' && (
+          <YoutubeCinemaView
             onLookupWordInDictionary={(word) => {
               setQuery(word);
               void handleDictionaryLookup(word);
