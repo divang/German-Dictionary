@@ -1,12 +1,16 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ArrowUpRight,
+  BookOpen,
   Bookmark,
   Check,
   Copy,
   Layers,
+  Lightbulb,
   Loader2,
   Plus,
+  RefreshCw,
   Turtle,
   Volume2,
   Wand2,
@@ -57,11 +61,25 @@ export function PronunciationEntryView({
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const formationCacheKey = `${(entry.article ?? '').toLowerCase()}::${entry.word.toLowerCase()}`;
+  const formationCacheKey = `v2::${(entry.article ?? '').toLowerCase()}::${entry.word.toLowerCase()}`;
   const [wordFormation, setWordFormation] = useState<WordFormation | null>(
     () => entry.wordFormation ?? clientWordFormationCache.get(formationCacheKey) ?? null,
   );
   const [isLoadingFormation, setIsLoadingFormation] = useState(false);
+  const [formationError, setFormationError] = useState<string | null>(null);
+  const [formationRetryNonce, setFormationRetryNonce] = useState(0);
+  const formationHintRef = useRef({
+    word: entry.word,
+    article: entry.article ?? '',
+    partOfSpeech: entry.partOfSpeech ?? '',
+    englishMeaning: entry.englishMeaning,
+  });
+  formationHintRef.current = {
+    word: entry.word,
+    article: entry.article ?? '',
+    partOfSpeech: entry.partOfSpeech ?? '',
+    englishMeaning: entry.englishMeaning,
+  };
 
   useEffect(() => {
     const trickyIdx = entry.syllables.findIndex((s) => s.difficulty === 'new-sound');
@@ -75,6 +93,7 @@ export function PronunciationEntryView({
       clientWordFormationCache.set(formationCacheKey, entry.wordFormation);
       setWordFormation(entry.wordFormation);
       setIsLoadingFormation(false);
+      setFormationError(null);
       return;
     }
 
@@ -82,35 +101,45 @@ export function PronunciationEntryView({
     if (cached) {
       setWordFormation(cached);
       setIsLoadingFormation(false);
+      setFormationError(null);
       return;
     }
 
     let cancelled = false;
     const controller = new AbortController();
+    const hint = formationHintRef.current;
     setWordFormation(null);
+    setFormationError(null);
     setIsLoadingFormation(true);
 
     fetch('/api/word-formation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        word: entry.word,
-        article: entry.article ?? '',
-        englishMeaning: entry.englishMeaning,
+        word: hint.word,
+        article: hint.article,
+        partOfSpeech: hint.partOfSpeech,
+        englishMeaning: hint.englishMeaning,
       }),
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { formation?: Partial<WordFormation> } | null) => {
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error('Could not load detailed word formation.');
+        }
+        return (await res.json()) as { formation?: Partial<WordFormation> };
+      })
+      .then((data) => {
         if (cancelled) return;
         if (data?.formation) {
-          const normalized = normalizeWordFormation(data.formation, entry.word);
+          const normalized = normalizeWordFormation(data.formation, hint.word);
           clientWordFormationCache.set(formationCacheKey, normalized);
           setWordFormation(normalized);
         }
       })
-      .catch(() => {
-        // Non-blocking: rest of dictionary breakdown stays visible
+      .catch((err) => {
+        if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) return;
+        setFormationError('Could not load the detailed formation breakdown right now.');
       })
       .finally(() => {
         if (!cancelled) setIsLoadingFormation(false);
@@ -120,7 +149,7 @@ export function PronunciationEntryView({
       cancelled = true;
       controller.abort();
     };
-  }, [formationCacheKey, entry.word, entry.article, entry.englishMeaning, entry.wordFormation]);
+  }, [formationCacheKey, entry.wordFormation, formationRetryNonce]);
 
   const activeSyllable = entry.syllables[selectedSyllableIdx] ?? entry.syllables[0];
   const sentenceList =
@@ -142,6 +171,18 @@ export function PronunciationEntryView({
       `Pronunciation: ${entry.devanagariFull} (${entry.romanizedFull}) · ${entry.ipa}`,
       entry.stressSummary,
       entry.originNote,
+      ...(wordFormation
+        ? [
+            '',
+            `How This Word Is Formed (${wordFormation.formationLabel || 'Word Formation'}):`,
+            `Formula: ${wordFormation.formulaText}`,
+            wordFormation.explanation,
+            ...(wordFormation.steps?.map(
+              (st) => `${st.stepNumber}. ${st.title}: ${st.detail}${st.result ? ` → ${st.result}` : ''}`,
+            ) ?? []),
+            ...(wordFormation.grammarRule ? [`Rule: ${wordFormation.grammarRule}`] : []),
+          ]
+        : []),
       '',
       'Syllable-by-Syllable Breakdown for Hindi Speakers:',
       ...entry.syllables.map(
@@ -402,14 +443,14 @@ export function PronunciationEntryView({
         </div>
       </section>
 
-      {/* Word Formation / Compound Building Blocks with Inline Listen (keeps current word context) */}
-      {(isLoadingFormation || (wordFormation && wordFormation.parts.length > 0)) && (
+      {/* Detailed Word Formation: Base Lemma, Building Blocks, Step-by-Step Build, Grammar Rule & Related Forms */}
+      {(isLoadingFormation || formationError || (wordFormation && wordFormation.parts.length > 0)) && (
         <section
           aria-labelledby="word-formation-heading"
-          className="mt-6 bg-blue-50/40 border border-blue-200/80 rounded-xl p-5 sm:p-6"
+          className="mt-6 scroll-mt-20 bg-blue-50/40 border border-blue-200/80 rounded-xl p-5 sm:p-6"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Layers className="w-4 h-4 text-blue-700 shrink-0" aria-hidden="true" />
               <h2
                 id="word-formation-heading"
@@ -417,23 +458,114 @@ export function PronunciationEntryView({
               >
                 How This Word Is Formed
               </h2>
+              {wordFormation?.formationLabel && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide rounded-md bg-blue-100 text-blue-900 border border-blue-200/80">
+                  {wordFormation.formationLabel}
+                </span>
+              )}
             </div>
             <span className="text-xs text-slate-500">
-              Listen to each separated word right here without leaving “{entry.word}”
+              Root, step-by-step build &amp; related forms for “{entry.word}”
             </span>
           </div>
 
           {isLoadingFormation && !wordFormation ? (
             <div
               role="status"
-              className="mt-3 flex items-center gap-2 text-xs font-medium text-blue-800"
+              className="mt-3.5 flex items-center gap-2 text-xs font-medium text-blue-800"
             >
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-              <span>Breaking down the root and compound words for “{entry.word}”…</span>
+              <span>
+                Analyzing root, morphemes, step-by-step formation, and grammar pattern for “{entry.word}”…
+              </span>
+            </div>
+          ) : formationError && !wordFormation ? (
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-lg px-4 py-3 text-xs text-slate-700">
+              <span>{formationError}</span>
+              <button
+                type="button"
+                onClick={() => setFormationRetryNonce((n) => n + 1)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[32px] font-medium text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Retry</span>
+              </button>
             </div>
           ) : (
             wordFormation && (
-              <div className="mt-3.5 space-y-4">
+              <div className="mt-4 space-y-4">
+                {/* Base Dictionary Form Banner (highlighted when searched word is conjugated/inflected/derived) */}
+                {wordFormation.baseForm &&
+                  wordFormation.baseForm.german.toLowerCase() !== entry.word.toLowerCase() && (
+                    <div className="bg-white border border-blue-200 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide text-blue-800">
+                            <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                            Base Dictionary Form
+                          </span>
+                          {wordFormation.baseForm.partOfSpeech && (
+                            <span className="text-slate-500">
+                              · {wordFormation.baseForm.partOfSpeech}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                          <span className="font-display text-lg font-semibold text-slate-900">
+                            {wordFormation.baseForm.article ? (
+                              <span className="text-slate-400 font-normal mr-1">
+                                {wordFormation.baseForm.article}
+                              </span>
+                            ) : null}
+                            {wordFormation.baseForm.german}
+                          </span>
+                          {wordFormation.baseForm.devanagari && (
+                            <span className="font-devanagari text-sm font-semibold text-blue-800">
+                              ({wordFormation.baseForm.devanagari})
+                            </span>
+                          )}
+                          {wordFormation.baseForm.meaning && (
+                            <span className="text-xs sm:text-sm text-slate-700">
+                              — {wordFormation.baseForm.meaning}
+                            </span>
+                          )}
+                          {wordFormation.baseForm.hindiMeaning && (
+                            <span className="font-devanagari text-xs sm:text-sm text-slate-600">
+                              · {wordFormation.baseForm.hindiMeaning}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={playingKey !== null}
+                          onClick={() =>
+                            handlePlay(wordFormation.baseForm!.german, 'base-form-normal', false)
+                          }
+                          aria-label={`Listen to base form ${wordFormation.baseForm.german}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 rounded-md cursor-pointer"
+                        >
+                          {playingKey === 'base-form-normal' ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>Listen</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onLookupPhrase(wordFormation.baseForm!.german)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[32px] text-xs font-medium text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md cursor-pointer"
+                        >
+                          <span>Open “{wordFormation.baseForm.german}”</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                 {/* Concise Formula Summary Line */}
                 <p className="text-sm sm:text-[15px] leading-relaxed text-slate-800 bg-white border border-blue-100 rounded-lg px-4 py-2.5">
                   <span className="font-semibold text-slate-900">
@@ -449,21 +581,25 @@ export function PronunciationEntryView({
                 </p>
 
                 {/* Separated Building-Block Cards Joined by + with Inline Audio */}
-                <div className="flex flex-wrap items-stretch gap-2.5">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch gap-2.5">
                   {wordFormation.parts.map((part, partIdx) => {
-                    const partNormalKey = `part-n-${partIdx}-${part.german}`;
-                    const partSlowKey = `part-s-${partIdx}-${part.german}`;
+                    const audioTarget = part.lookupWord || part.german;
+                    const partNormalKey = `part-n-${partIdx}-${audioTarget}`;
+                    const partSlowKey = `part-s-${partIdx}-${audioTarget}`;
+                    const canLookupPart =
+                      Boolean(part.lookupWord) &&
+                      part.lookupWord!.toLowerCase() !== entry.word.toLowerCase();
                     return (
                       <Fragment key={`${part.german}-${partIdx}`}>
                         {partIdx > 0 && (
                           <div
                             aria-hidden="true"
-                            className="flex items-center justify-center px-0.5 text-blue-700"
+                            className="flex items-center justify-center py-0.5 sm:py-0 sm:px-0.5 text-blue-700"
                           >
                             <Plus className="w-4 h-4" />
                           </div>
                         )}
-                        <div className="flex-1 min-w-[210px] max-w-full sm:max-w-[320px] bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                        <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[210px] sm:max-w-[340px] bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
                           <div>
                             <div className="flex items-baseline justify-between gap-2">
                               <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -475,9 +611,15 @@ export function PronunciationEntryView({
                                 <span className="font-display text-lg font-semibold text-slate-900">
                                   {part.german}
                                 </span>
+                                {part.lookupWord &&
+                                  part.lookupWord.toLowerCase() !== part.german.toLowerCase() && (
+                                    <span className="text-xs text-slate-500">
+                                      (from {part.lookupWord})
+                                    </span>
+                                  )}
                               </div>
                               {(part.genderLabel || part.role) && (
-                                <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                                <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded shrink-0">
                                   {part.genderLabel || part.role}
                                 </span>
                               )}
@@ -492,7 +634,7 @@ export function PronunciationEntryView({
                             <div className="mt-1.5 text-xs text-slate-700 leading-relaxed space-y-0.5">
                               {part.meaning && (
                                 <div>
-                                  <span className="text-slate-400">Meaning: </span>
+                                  <span className="text-slate-400">Role / Meaning: </span>
                                   <span className="font-medium text-slate-800">
                                     {part.meaning}
                                   </span>
@@ -507,15 +649,13 @@ export function PronunciationEntryView({
                             </div>
                           </div>
 
-                          {part.speakable && (
+                          {part.speakable ? (
                             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
                                 disabled={playingKey !== null}
-                                onClick={() =>
-                                  handlePlay(part.german, partNormalKey, false)
-                                }
-                                aria-label={`Listen to separated word ${part.german}`}
+                                onClick={() => handlePlay(audioTarget, partNormalKey, false)}
+                                aria-label={`Listen to ${audioTarget}`}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 rounded-md cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-700"
                               >
                                 {playingKey === partNormalKey ? (
@@ -528,10 +668,8 @@ export function PronunciationEntryView({
                               <button
                                 type="button"
                                 disabled={playingKey !== null}
-                                onClick={() =>
-                                  handlePlay(part.german, partSlowKey, true)
-                                }
-                                aria-label={`Listen to separated word ${part.german} slowly`}
+                                onClick={() => handlePlay(audioTarget, partSlowKey, true)}
+                                aria-label={`Listen to ${audioTarget} slowly`}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-md cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-700"
                               >
                                 {playingKey === partSlowKey ? (
@@ -542,10 +680,25 @@ export function PronunciationEntryView({
                                 <span>Slow</span>
                               </button>
                               <SpeakCheckButton
-                                targetText={part.german}
+                                targetText={audioTarget}
                                 devanagari={part.devanagari}
                                 variant="compact"
                               />
+                              {canLookupPart && (
+                                <button
+                                  type="button"
+                                  onClick={() => onLookupPhrase(part.lookupWord!)}
+                                  aria-label={`Look up ${part.lookupWord} in dictionary`}
+                                  className="inline-flex items-center gap-0.5 px-2 py-1 min-h-[30px] text-xs font-medium text-blue-700 hover:bg-blue-50 rounded-md cursor-pointer"
+                                >
+                                  <span>Inspect</span>
+                                  <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                              Grammatical affix / ending (attached to the stem)
                             </div>
                           )}
                         </div>
@@ -554,10 +707,127 @@ export function PronunciationEntryView({
                   })}
                 </div>
 
+                {/* Step-by-Step Formation Breakdown */}
+                {wordFormation.steps && wordFormation.steps.length > 0 && (
+                  <div className="bg-white border border-slate-200 rounded-xl p-4">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                      Step-by-Step Word Construction
+                    </h3>
+                    <ol className="space-y-2.5">
+                      {wordFormation.steps.map((step) => (
+                        <li
+                          key={step.stepNumber}
+                          className="flex items-start gap-3 text-xs sm:text-sm leading-relaxed"
+                        >
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-700 text-white text-xs font-bold shrink-0 mt-0.5">
+                            {step.stepNumber}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="font-semibold text-slate-900">{step.title}</span>
+                              {step.result && (
+                                <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-blue-900 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded">
+                                  <ArrowRight className="w-3 h-3 text-blue-600" aria-hidden="true" />
+                                  {step.result}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-slate-600 mt-0.5">{step.detail}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
+                {/* Explanation & Reusable Grammar Rule */}
                 {wordFormation.explanation && (
                   <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                     {wordFormation.explanation}
                   </p>
+                )}
+
+                {wordFormation.grammarRule && (
+                  <div className="bg-amber-50/80 border border-amber-200/90 rounded-lg px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm text-amber-950">
+                    <Lightbulb
+                      className="w-4 h-4 text-amber-600 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div className="leading-relaxed">
+                      <span className="font-semibold">German Pattern Rule: </span>
+                      <span>{wordFormation.grammarRule}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Related Forms / Conjugation Grid */}
+                {wordFormation.relatedForms && wordFormation.relatedForms.length > 0 && (
+                  <div className="bg-white border border-slate-200 rounded-xl p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        {wordFormation.formationType === 'verb-conjugation' ||
+                        wordFormation.formationType === 'separable-verb'
+                          ? 'Full Verb Conjugation & Key Forms'
+                          : 'Plural & Related Word Family'}
+                      </h3>
+                      <span className="text-[11px] text-slate-500">
+                        Tap Listen to compare how each form sounds
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {wordFormation.relatedForms.map((form, idx) => {
+                        const relKey = `rel-form-${idx}-${form.german}`;
+                        return (
+                          <div
+                            key={`${form.label}-${form.german}-${idx}`}
+                            className={`rounded-lg border p-2.5 flex items-start justify-between gap-2 ${
+                              form.isCurrent
+                                ? 'bg-blue-50/70 border-blue-400 ring-1 ring-blue-200'
+                                : 'bg-slate-50/70 border-slate-200/80'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                  {form.label}
+                                </span>
+                                {form.isCurrent && (
+                                  <span className="text-[10px] font-semibold text-blue-800 bg-blue-100 px-1.5 py-0.5 rounded">
+                                    This word
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-display text-sm font-semibold text-slate-900 mt-0.5">
+                                {form.german}
+                              </p>
+                              {form.devanagari && (
+                                <p className="font-devanagari text-xs font-medium text-blue-800">
+                                  {form.devanagari}
+                                </p>
+                              )}
+                              {form.meaning && (
+                                <p className="text-[11px] text-slate-600 mt-0.5">{form.meaning}</p>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={playingKey !== null}
+                              onClick={() => handlePlay(form.german, relKey, false)}
+                              aria-label={`Listen to ${form.german}`}
+                              className="p-1.5 rounded-md bg-white border border-slate-200 text-blue-700 hover:bg-blue-50 disabled:opacity-50 shrink-0 cursor-pointer"
+                            >
+                              {playingKey === relKey ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
               </div>
             )

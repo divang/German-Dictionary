@@ -3,11 +3,13 @@ import type { FormEvent } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { A1CertificateView } from './components/A1CertificateView';
+import { AbcSongsPlaylistView } from './components/AbcSongsPlaylistView';
 import { BasicsHubView } from './components/BasicsHubView';
 import { EnglishToGermanView } from './components/EnglishToGermanView';
 import { GrammarHubView } from './components/GrammarHubView';
 import { Header, type AppView } from './components/Header';
 import { NearbyGermanView } from './components/NearbyGermanView';
+import { NumbersVideoTabView } from './components/NumbersVideoTabView';
 import {
   PronunciationEntryView,
   type PlaybackSpeed,
@@ -112,6 +114,7 @@ function loadInitialA1Progress(): A1UserProgress {
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('dictionary');
+  const [cinemaPendingVideoId, setCinemaPendingVideoId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<WordCategory>('all');
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>('normal');
@@ -922,6 +925,8 @@ export default function App() {
   );
 
   const mobileTabs: { id: AppView; label: string }[] = [
+    { id: 'abc-songs', label: 'ABC Songs' },
+    { id: 'numbers', label: 'Numbers' },
     { id: 'dictionary', label: 'Dictionary' },
     { id: 'en-to-de', label: 'English → German' },
     { id: 'basics', label: 'Basics' },
@@ -979,6 +984,32 @@ export default function App() {
       </nav>
 
       <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {activeView === 'abc-songs' && (
+          <AbcSongsPlaylistView
+            onLookupWordInDictionary={(word) => {
+              setQuery(word);
+              void handleDictionaryLookup(word);
+            }}
+            onOpenInVideoCinema={(videoId) => {
+              setCinemaPendingVideoId(videoId);
+              setActiveView('video-cinema');
+            }}
+          />
+        )}
+
+        {activeView === 'numbers' && (
+          <NumbersVideoTabView
+            onLookupWordInDictionary={(word) => {
+              setQuery(word);
+              void handleDictionaryLookup(word);
+            }}
+            onOpenInVideoCinema={(videoId) => {
+              setCinemaPendingVideoId(videoId);
+              setActiveView('video-cinema');
+            }}
+          />
+        )}
+
         {activeView === 'dictionary' && (
           <div className="space-y-6">
             <SearchToolbar
@@ -1131,6 +1162,8 @@ export default function App() {
 
         {activeView === 'video-cinema' && (
           <YoutubeCinemaView
+            initialVideoId={cinemaPendingVideoId}
+            onInitialVideoHandled={() => setCinemaPendingVideoId(null)}
             onLookupWordInDictionary={(word) => {
               setQuery(word);
               void handleDictionaryLookup(word);

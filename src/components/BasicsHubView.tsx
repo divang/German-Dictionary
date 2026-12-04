@@ -1099,6 +1099,37 @@ export function BasicsHubView({ onLookupWordInDictionary }: BasicsHubViewProps) 
       {/* ================================================================= */}
       {activeTab === 'numbers' && (
         <section aria-label="German Numbers" className="space-y-6">
+          {/* Featured German Numbers 1–20 Video */}
+          <div className="bg-slate-950 text-white border border-slate-800 rounded-xl overflow-hidden shadow-xs">
+            <div className="px-4 py-3 bg-slate-900 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+                  Featured Video Lesson · Deutsch Liebe Studio
+                </p>
+                <h2 className="font-display text-base sm:text-lg font-semibold text-white">
+                  German Numbers 1–20 — Pronunciation &amp; Visual Examples
+                </h2>
+              </div>
+              <a
+                href="https://www.youtube.com/watch?v=BVrgVwwM3NU"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2"
+              >
+                Watch on YouTube
+              </a>
+            </div>
+            <div className="aspect-video w-full max-w-3xl mx-auto bg-black">
+              <iframe
+                src="https://www.youtube.com/embed/BVrgVwwM3NU?rel=0&modestbranding=1&playsinline=1"
+                title="German Numbers 1–20 | Learn German Numbers 1–20 Fast: Pronunciation & Visual Examples"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                className="w-full h-full border-0"
+              />
+            </div>
+          </div>
+
           {/* Interactive Any-Number Converter */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex items-start gap-3">

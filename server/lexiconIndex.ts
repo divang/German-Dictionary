@@ -10,6 +10,7 @@ import {
   transliterateGermanToDevanagari,
 } from '../src/utils/germanPhonetics';
 import { CURATED_WORDS } from '../src/data/curatedWords';
+import { generateGermanLemmaCandidates } from '../src/utils/wordFormation';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -299,20 +300,15 @@ class GermanLexiconIndex {
   }
 
   /**
-   * Resolves common German adjective/noun/verb inflections (e.g. biologisches -> biologisch,
-   * Häuser -> Haus, Krankenhäuser -> Krankenhaus) to their base dictionary lemma.
+   * Resolves common German verb conjugations, past participles, adjective declensions, and noun plurals
+   * (e.g. Naschst -> naschen, biologisches -> biologisch, Häuser -> Haus, genascht -> naschen)
+   * to their base dictionary lemma.
    */
   private findStemRow(word: string): RawLexiconRow | undefined {
-    const clean = word.trim();
-    if (clean.includes(' ') || clean.length < 4) return undefined;
-
-    const suffixes = ['es', 'er', 'en', 'em', 'e', 's', 'st', 't', 'te', 'ten'];
-    for (const suf of suffixes) {
-      if (clean.toLowerCase().endsWith(suf) && clean.length - suf.length >= 3) {
-        const stem = clean.slice(0, clean.length - suf.length);
-        const found = this.findExactRow(stem);
-        if (found) return found;
-      }
+    const candidates = generateGermanLemmaCandidates(word);
+    for (const candidate of candidates) {
+      const found = this.findExactRow(candidate);
+      if (found) return found;
     }
     return undefined;
   }

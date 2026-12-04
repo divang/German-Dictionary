@@ -1234,36 +1234,93 @@ async function startServer() {
   });
 
   // =========================================================================
-  // 1. WORD FORMATION / COMPOUND DECOMPOSITION (POST /api/word-formation)
+  // 1. WORD FORMATION / DETAILED MORPHOLOGY DECOMPOSITION (POST /api/word-formation)
   // =========================================================================
   const WORD_FORMATION_SCHEMA = {
     type: Type.OBJECT,
     properties: {
       isCompoundOrDerived: {
         type: Type.BOOLEAN,
-        description: 'True if the German word is a compound word (e.g. Wasserflasche = Wasser + Flasche, Schlafzimmer = schlafen + Zimmer) or formed from clear prefix/root/suffix parts (e.g. Entschuldigung = ent- + Schuld + -igung). False if it is a simple indivisible root word.',
+        description:
+          'True if the German word is formed by compounding (Wasserflasche), prefix/suffix derivation (Entschuldigung), verb conjugation/inflection (naschst = nasch- + -st), separable prefix (aufstehst), or plural/case inflection (Häuser). False only for simple indivisible root/loan words.',
+      },
+      formationType: {
+        type: Type.STRING,
+        description:
+          'Exact category slug: one of "verb-conjugation", "compound", "derived", "separable-verb", "inflection", or "base-word".',
+      },
+      formationLabel: {
+        type: Type.STRING,
+        description:
+          'Clear learner-facing badge label, e.g. "Verb Conjugation (du · Present)", "Compound Noun", "Prefix + Root + Suffix", "Separable Verb", "Plural / Adjective Inflection", or "Loanword / Base Root".',
+      },
+      baseForm: {
+        type: Type.OBJECT,
+        description:
+          'The canonical base dictionary lemma (e.g. infinitive "naschen" for "Naschst", singular "Haus" for "Häuser", base adjective "biologisch" for "biologisches", or the word itself if already in base form).',
+        properties: {
+          german: {
+            type: Type.STRING,
+            description: 'Base German dictionary word WITHOUT der/die/das article (e.g. "naschen", "Haus", "Wasserflasche").',
+          },
+          article: {
+            type: Type.STRING,
+            description: 'der, die, das for nouns, or empty string for verbs/adjectives.',
+          },
+          partOfSpeech: {
+            type: Type.STRING,
+            description: 'Short grammatical category of the base word, e.g. "Regular Verb (Infinitive)", "Feminine Noun", "Adjective".',
+          },
+          meaning: {
+            type: Type.STRING,
+            description: 'Clear English meaning of the base dictionary word (e.g. "to snack on sweets, to nibble").',
+          },
+          hindiMeaning: {
+            type: Type.STRING,
+            description: 'Natural Hindi meaning in Devanagari script (e.g. "मीठा चखना / चुपके से खाना").',
+          },
+          devanagari: {
+            type: Type.STRING,
+            description: 'Accurate Devanagari pronunciation of the base German word (e.g. "ना-शन").',
+          },
+        },
+        required: ['german', 'article', 'partOfSpeech', 'meaning', 'hindiMeaning', 'devanagari'],
       },
       formulaText: {
         type: Type.STRING,
-        description: 'Concise equation in the exact learner-friendly style, e.g. "Wasser (water) + Flasche (bottle, feminine)" or "schlafen (to sleep) + Zimmer (room, neuter)".',
+        description:
+          'Concise visual formation equation, e.g. "naschen (infinitive) → nasch- (verb stem) + -st (du present ending) = naschst" or "Wasser (water) + Flasche (bottle, feminine) = die Wasserflasche".',
       },
       explanation: {
         type: Type.STRING,
-        description: '1 to 2 crisp sentences explaining how the parts combine and why the whole word takes its gender (e.g. the last noun Flasche is feminine, so Wasserflasche is die Wasserflasche).',
+        description:
+          '2 crisp sentences explaining clearly how this exact word form is built, its grammatical function (person/tense/case/gender), and any sound or spelling shift.',
+      },
+      grammarRule: {
+        type: Type.STRING,
+        description:
+          '1 reusable German grammar or spelling rule for a Hindi learner so they can form similar words themselves (e.g. "Regular German verb rule for du: drop -en from the infinitive and add -st → machen → machst, spielen → spielst, naschen → naschst.").',
       },
       parts: {
         type: Type.ARRAY,
-        description: 'Ordered building-block words or morphemes that form this German word (2 to 5 items for compounds/derived words, or 1 root item for base words).',
+        description:
+          'Ordered morpheme/word building blocks (2 to 5 items for conjugated verbs, compounds, derived, or inflected words — e.g. stem "nasch-" + ending "-st" for "Naschst"; or 1 root item for indivisible base words).',
         items: {
           type: Type.OBJECT,
           properties: {
             german: {
               type: Type.STRING,
-              description: 'Canonical base German word WITHOUT der/die/das article (e.g. "Wasser", "Flasche", "schlafen", "Zimmer") or bound affix with hyphen (e.g. "ent-", "-chen").',
+              description:
+                'Exact morpheme or building-block word WITHOUT der/die/das article (e.g. "nasch-", "-st", "Wasser", "Flasche", "ent-", "Schuld", "-igung").',
+            },
+            lookupWord: {
+              type: Type.STRING,
+              description:
+                'Full canonical German dictionary word to speak/open if this part is a stem or standalone word (e.g. "naschen" for stem "nasch-", "schlafen" for "Schlaf-", "Wasser" for "Wasser"); empty string for pure inflection endings/prefixes/linking letters like "-st", "-s-", "ent-".',
             },
             article: {
               type: Type.STRING,
-              description: 'Gender article for standalone nouns: der, die, das, or empty string for verbs/adjectives/affixes.',
+              description: 'Gender article for standalone nouns: der, die, das, or empty string for stems/verbs/adjectives/affixes.',
             },
             genderLabel: {
               type: Type.STRING,
@@ -1271,27 +1328,31 @@ async function startServer() {
             },
             meaning: {
               type: Type.STRING,
-              description: 'Concise English meaning of this individual building-block word (e.g. "water", "bottle", "to sleep", "room").',
+              description:
+                'Concise English meaning or grammatical function (e.g. "verb stem from naschen: snack / nibble" or "2nd person singular (du) present tense ending").',
             },
             hindiMeaning: {
               type: Type.STRING,
-              description: 'Natural Hindi meaning in Devanagari script for this individual part (e.g. "पानी", "बोतल", "सोना", "कमरा").',
+              description: 'Natural Hindi meaning or explanation in Devanagari script (e.g. "मीठा खाना / चखना" or "तुम (du) के लिए वर्तमान प्रत्यय").',
             },
             devanagari: {
               type: Type.STRING,
-              description: 'Accurate Devanagari pronunciation of this separated German word (e.g. "वासर", "फ़्लाशे", "श्लाफ़न", "त्सिमर").',
+              description: 'Accurate Devanagari pronunciation of this part (e.g. "नाश" or "स्ट").',
             },
             role: {
               type: Type.STRING,
-              description: 'Short grammatical role: noun, verb, adjective, prefix, suffix, or linking letter.',
+              description:
+                'Short grammatical role: "verb stem", "verb ending", "noun", "verb", "adjective", "prefix", "suffix", "plural ending", "case ending", or "linking letter".',
             },
             speakable: {
               type: Type.BOOLEAN,
-              description: 'True for standalone German words that can be spoken cleanly by German TTS; false for tiny linking letters like -s- or short bound suffixes.',
+              description:
+                'True if lookupWord or german is a standalone German word/infinitive that TTS can pronounce clearly; false for pure endings/prefixes/linking letters like "-st", "-en", "ent-", "-s-".',
             },
           },
           required: [
             'german',
+            'lookupWord',
             'article',
             'genderLabel',
             'meaning',
@@ -1302,8 +1363,73 @@ async function startServer() {
           ],
         },
       },
+      steps: {
+        type: Type.ARRAY,
+        description:
+          '2 to 4 clear, numbered step-by-step instructions showing exactly how the final German word is formed from its base/root.',
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            title: {
+              type: Type.STRING,
+              description: 'Short 3-6 word step title (e.g. "Start with the infinitive", "Drop -en to get the stem", "Add -st for du (present)").',
+            },
+            detail: {
+              type: Type.STRING,
+              description: 'Clear 1-sentence explanation of what happens in this step.',
+            },
+            result: {
+              type: Type.STRING,
+              description: 'The intermediate or final German form produced after this step (e.g. "naschen", "nasch-", "du naschst").',
+            },
+          },
+          required: ['title', 'detail', 'result'],
+        },
+      },
+      relatedForms: {
+        type: Type.ARRAY,
+        description:
+          '4 to 7 helpful related forms so the learner sees the full pattern: for verbs include the present tense conjugation (ich, du, er/sie/es, wir, ihr, sie/Sie) plus Perfekt; for nouns include plural + 2-3 related compounds/word-family words; for adjectives include comparative/superlative/declined examples.',
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            label: {
+              type: Type.STRING,
+              description: 'Short label, e.g. "ich", "du (this form)", "er/sie/es", "wir", "ihr", "sie / Sie", "Perfekt", "Plural", "Verb form", or "Related compound".',
+            },
+            german: {
+              type: Type.STRING,
+              description: 'German form (e.g. "du naschst", "ich nasche", "hat genascht", "die Wasserflaschen").',
+            },
+            devanagari: {
+              type: Type.STRING,
+              description: 'Devanagari pronunciation of this German form (e.g. "डू नाश्स्ट").',
+            },
+            meaning: {
+              type: Type.STRING,
+              description: 'Short English meaning (e.g. "you snack / nibble").',
+            },
+            isCurrent: {
+              type: Type.BOOLEAN,
+              description: 'True ONLY for the item matching the exact word the user searched (e.g. "du naschst" when searching "Naschst").',
+            },
+          },
+          required: ['label', 'german', 'devanagari', 'meaning', 'isCurrent'],
+        },
+      },
     },
-    required: ['isCompoundOrDerived', 'formulaText', 'explanation', 'parts'],
+    required: [
+      'isCompoundOrDerived',
+      'formationType',
+      'formationLabel',
+      'baseForm',
+      'formulaText',
+      'explanation',
+      'grammarRule',
+      'parts',
+      'steps',
+      'relatedForms',
+    ],
   };
 
   const wordFormationCache = new Map<string, Record<string, unknown>>();
@@ -1312,6 +1438,8 @@ async function startServer() {
   app.post('/api/word-formation', async (req, res) => {
     const word = typeof req.body?.word === 'string' ? req.body.word.trim().slice(0, 100) : '';
     const article = typeof req.body?.article === 'string' ? req.body.article.trim().slice(0, 10) : '';
+    const partOfSpeech =
+      typeof req.body?.partOfSpeech === 'string' ? req.body.partOfSpeech.trim().slice(0, 60) : '';
     const englishMeaning =
       typeof req.body?.englishMeaning === 'string' ? req.body.englishMeaning.trim().slice(0, 160) : '';
 
@@ -1320,7 +1448,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `${article.toLowerCase()}::${word.toLowerCase()}`;
+    const cacheKey = `v2::${article.toLowerCase()}::${word.toLowerCase()}`;
     const cached = wordFormationCache.get(cacheKey);
     if (cached) {
       res.json({ formation: cached, cached: true });
@@ -1336,19 +1464,44 @@ async function startServer() {
     }
 
     const prompt = [
-      `Explain how the German word "${article ? `${article} ` : ''}${word}"${englishMeaning ? ` (${englishMeaning})` : ''} is formed from its building-block words or roots, specifically for a native Hindi speaker learning German.`,
-      'Examples of the exact style desired:',
-      '- die Wasserflasche (water bottle): Wasser (water) + Flasche (bottle, feminine) -> parts: Wasser (das, neuter, water, पानी), Flasche (die, feminine, bottle, बोतल).',
-      '- das Schlafzimmer (bedroom): schlafen (to sleep) + Zimmer (room, neuter) -> parts: schlafen (verb, to sleep, सोना), Zimmer (das, neuter, room, कमरा).',
-      '- das Krankenhaus (hospital): krank (sick) + Haus (house, neuter).',
-      '- die Entschuldigung (excuse me): ent- (prefix: away/remove) + Schuld (guilt/debt, feminine) + -igung (noun suffix).',
-      'Always use the canonical base German dictionary form for each separated word (e.g. "schlafen" for Schlaf-, "Brot" for Bröt-, "krank" for Kranken-) WITHOUT putting der/die/das inside the german field (put der/die/das in the separate article field).',
-      'If the word is a simple base word or loanword (like Friseur or Apfel), set isCompoundOrDerived=false, include its 1 base root/origin part, and explain its origin concisely.',
+      `Give a detailed, learner-friendly morphological breakdown of how the German word "${article ? `${article} ` : ''}${word}"${partOfSpeech ? ` [${partOfSpeech}]` : ''}${englishMeaning && !englishMeaning.toLowerCase().includes('looked up via phonetic') ? ` (${englishMeaning})` : ''} is formed, written for a native Hindi speaker learning German.`,
+      '',
+      'Follow these exact patterns depending on what kind of German word it is:',
+      '1) CONJUGATED VERB (e.g. "Naschst", "spielst", "sprichst", "gegessen", "arbeitete"):',
+      '   - formationType: "verb-conjugation", isCompoundOrDerived: true.',
+      '   - baseForm: the infinitive verb (e.g. "naschen", "Regular Verb (Infinitive)", "to snack on sweets, to nibble", हिंदी "मीठा चखना / चुपके से खाना", "ना-शन").',
+      '   - parts: split into the verb stem (e.g. german: "nasch-", lookupWord: "naschen", role: "verb stem", speakable: true) + the inflectional ending (e.g. german: "-st", lookupWord: "", role: "verb ending", meaning: "2nd person singular (du) present tense ending", speakable: false). For past participles like "genascht", split into "ge-" + "nasch-" + "-t".',
+      '   - steps: Step 1 Start with infinitive (naschen) → Step 2 Drop -en to get the stem (nasch-) → Step 3 Add personal ending -st for du (present tense) → du naschst → Step 4 Pronunciation/spelling check (sch + st = नाश्स्ट).',
+      '   - relatedForms: full present tense conjugation (ich, du [isCurrent: true], er/sie/es, wir, ihr, sie/Sie) + Perfekt (hat genascht).',
+      '2) COMPOUND WORD (e.g. "Wasserflasche", "Schlafzimmer", "Krankenhaus"):',
+      '   - formationType: "compound", isCompoundOrDerived: true.',
+      '   - parts: each building-block word with canonical lookupWord, gender article/label, Hindi meaning, Devanagari sound, plus any linking letter (-s-/-n-) if present.',
+      '   - steps: show each component, any linking letter, and why the LAST noun determines the gender article (die Wasserflasche).',
+      '   - relatedForms: Plural + 3-4 related compounds sharing the same components.',
+      '3) PREFIX / SUFFIX DERIVATION (e.g. "Entschuldigung", "Freundlichkeit", "Brötchen"):',
+      '   - formationType: "derived", isCompoundOrDerived: true.',
+      '   - parts: prefix + root + suffix clearly separated (e.g. "ent-" + "Schuld" + "-igung", or "Brot" + "-chen" with umlaut shift o → ö).',
+      '   - steps: show prefix meaning, root word, suffix rule (e.g. -ung nouns are ALWAYS feminine "die", -chen nouns are ALWAYS neuter "das").',
+      '   - relatedForms: word family (verb, noun, adjective, plural).',
+      '4) SEPARABLE VERB (e.g. "aufstehen", "stehst auf", "einkaufen"):',
+      '   - formationType: "separable-verb", isCompoundOrDerived: true.',
+      '   - Show separable prefix + base verb, how it splits in present tense sentences, and full related forms.',
+      '5) PLURAL / CASE / ADJECTIVE INFLECTION (e.g. "Häuser", "biologisches", "Kindern"):',
+      '   - formationType: "inflection", isCompoundOrDerived: true.',
+      '   - Show baseForm (Haus / biologisch / Kind), stem + umlaut/ending change, step-by-step rule, and related declension/plural forms.',
+      '6) BASE ROOT / LOANWORD (e.g. "Friseur", "Apfel", "Haus"):',
+      '   - formationType: "base-word", isCompoundOrDerived: false.',
+      '   - Explain its root/etymology (e.g. French loanword friser + -eur), step-by-step origin/gender clue, and 4-5 common word-family / plural / compound forms.',
+      '',
+      'CRITICAL RULES:',
+      '- Never put der/die/das inside any `german` field of `parts` or `baseForm` (put der/die/das in the separate `article` field).',
+      '- Always provide accurate Devanagari pronunciations and natural Hindi meanings.',
+      '- Keep every step crisp, accurate, and genuinely educational — never give generic filler.',
     ].join('\n');
 
-    const attempts: { model: string; waitBeforeMs: number }[] = [
-      { model: 'gemini-3.1-flash-lite', waitBeforeMs: 0 },
-      { model: 'gemini-4-hydrogen', waitBeforeMs: 250 },
+    const attempts: { model: string; thinking?: boolean; waitBeforeMs: number }[] = [
+      { model: 'gemini-4-hydrogen', thinking: true, waitBeforeMs: 0 },
+      { model: 'gemini-3.1-flash-lite', thinking: false, waitBeforeMs: 250 },
     ];
 
     let lastErr: unknown;
@@ -1359,8 +1512,9 @@ async function startServer() {
           model: attempt.model,
           contents: prompt,
           config: {
+            ...(attempt.thinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
             systemInstruction:
-              'You are an expert German morphology and vocabulary teacher for Hindi speakers. Break German compound and derived words into clear, accurate component words with gender, English & Hindi meanings, and Devanagari pronunciation.',
+              'You are an expert German morphology, verb conjugation, and etymology teacher for Hindi speakers. Explain precisely how every searched German word is formed — whether it is a conjugated verb, compound noun, prefixed/suffixed derivation, separable verb, inflected form, or loanword — with clear morpheme parts, step-by-step formation, grammar rules, Hindi explanations, and related forms.',
             responseMimeType: 'application/json',
             responseSchema: WORD_FORMATION_SCHEMA,
           },

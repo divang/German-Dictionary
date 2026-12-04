@@ -1,6 +1,8 @@
 import { Shuffle } from 'lucide-react';
 
 export type AppView =
+  | 'abc-songs'
+  | 'numbers'
   | 'dictionary'
   | 'en-to-de'
   | 'basics'
@@ -21,6 +23,8 @@ interface HeaderProps {
 
 export function Header({ activeView, savedCount, onNavigate, onRandomWord }: HeaderProps) {
   const navItems: { id: AppView; label: string }[] = [
+    { id: 'abc-songs', label: 'ABC Songs' },
+    { id: 'numbers', label: 'Numbers' },
     { id: 'dictionary', label: 'Dictionary' },
     { id: 'en-to-de', label: 'EN → DE' },
     { id: 'basics', label: 'Basics' },
@@ -35,7 +39,7 @@ export function Header({ activeView, savedCount, onNavigate, onRandomWord }: Hea
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-      <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+      <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-2">
         {/* Zone 1: Single text element wordmark */}
         <button
           type="button"
@@ -48,7 +52,7 @@ export function Header({ activeView, savedCount, onNavigate, onRandomWord }: Hea
         {/* Zone 2: Concise single-line text navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-2.5 xl:gap-3.5 text-[13px] font-medium"
+          className="hidden lg:flex items-center gap-2 xl:gap-2.5 text-[12px] xl:text-[13px] font-medium"
         >
           {navItems.map((item) => {
             const isActive = activeView === item.id;

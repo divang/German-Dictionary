@@ -59,8 +59,17 @@ export interface DictionarySuggestion {
   curatedId?: string;
 }
 
+export type WordFormationType =
+  | 'compound'
+  | 'verb-conjugation'
+  | 'derived'
+  | 'inflection'
+  | 'separable-verb'
+  | 'base-word';
+
 export interface WordFormationPart {
   german: string;
+  lookupWord?: string;
   article?: 'der' | 'die' | 'das' | '';
   genderLabel?: string;
   meaning: string;
@@ -70,11 +79,41 @@ export interface WordFormationPart {
   speakable: boolean;
 }
 
+export interface WordFormationBaseForm {
+  german: string;
+  article?: 'der' | 'die' | 'das' | '';
+  partOfSpeech?: string;
+  meaning: string;
+  hindiMeaning?: string;
+  devanagari?: string;
+}
+
+export interface WordFormationStep {
+  stepNumber: number;
+  title: string;
+  detail: string;
+  result?: string;
+}
+
+export interface WordFormationRelatedForm {
+  label: string;
+  german: string;
+  devanagari?: string;
+  meaning?: string;
+  isCurrent?: boolean;
+}
+
 export interface WordFormation {
   isCompoundOrDerived: boolean;
+  formationType?: WordFormationType;
+  formationLabel?: string;
+  baseForm?: WordFormationBaseForm;
   formulaText: string;
   explanation: string;
+  grammarRule?: string;
   parts: WordFormationPart[];
+  steps?: WordFormationStep[];
+  relatedForms?: WordFormationRelatedForm[];
 }
 
 export interface DictionaryEntry {

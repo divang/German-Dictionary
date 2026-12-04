@@ -76,6 +76,8 @@ declare global {
 
 interface YoutubeCinemaViewProps {
   onLookupWordInDictionary: (word: string) => void;
+  initialVideoId?: string | null;
+  onInitialVideoHandled?: () => void;
 }
 
 type CinemaSidebarTab = 'read-along' | 'vocab' | 'explain';
@@ -144,12 +146,17 @@ function ensureYoutubeIframeApi(): Promise<void> {
   return ytApiPromise;
 }
 
-export function YoutubeCinemaView({ onLookupWordInDictionary }: YoutubeCinemaViewProps) {
+export function YoutubeCinemaView({
+  onLookupWordInDictionary,
+  initialVideoId,
+  onInitialVideoHandled,
+}: YoutubeCinemaViewProps) {
   const [session, setSession] = useState<CinemaVideoSession>(CURATED_CINEMA_VIDEOS[0]);
   const [urlInput, setUrlInput] = useState('');
   const [scanError, setScanError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanStartSec, setScanStartSec] = useState(0);
+  const handledInitialRef = useRef<string | null>(null);
 
   // Transcript paste / SRT import drawer
   const [showImportDrawer, setShowImportDrawer] = useState(false);
@@ -547,6 +554,18 @@ export function YoutubeCinemaView({ onLookupWordInDictionary }: YoutubeCinemaVie
       setIsScanning(false);
     }
   };
+
+  useEffect(() => {
+    if (!initialVideoId) return;
+    if (handledInitialRef.current === initialVideoId) return;
+    handledInitialRef.current = initialVideoId;
+    const watchUrl = `https://www.youtube.com/watch?v=${initialVideoId}`;
+    setUrlInput(watchUrl);
+    setImportVideoInput(watchUrl);
+    void handleScanVideo(initialVideoId, 0);
+    onInitialVideoHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialVideoId]);
 
   const handleImportTranscript = async () => {
     const targetInput = importVideoInput.trim() || session.videoId;
