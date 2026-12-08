@@ -11,6 +11,7 @@ import {
 } from '../src/utils/germanPhonetics';
 import { CURATED_WORDS } from '../src/data/curatedWords';
 import { generateGermanLemmaCandidates } from '../src/utils/wordFormation';
+import { lookupPresetInfinitive } from '../src/utils/verbConjugation';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,8 +30,11 @@ export interface RawLexiconRow {
 class GermanLexiconIndex {
   private rows: RawLexiconRow[] = [];
   private prefixBuckets = new Map<string, number[]>();
+  private exactCaseMap = new Map<string, number>();
   private exactMap = new Map<string, number>();
   private simpleExactMap = new Map<string, number>();
+  private verbExactMap = new Map<string, number>();
+  private verbSimpleExactMap = new Map<string, number>();
   private englishExactMap = new Map<string, number[]>();
   private englishPrefixBuckets = new Map<string, string[]>();
   private loaded = false;
@@ -64,8 +68,11 @@ class GermanLexiconIndex {
 
         const rows: RawLexiconRow[] = [];
         const buckets = new Map<string, number[]>();
+        const exactCase = new Map<string, number>();
         const exact = new Map<string, number>();
         const simpleExact = new Map<string, number>();
+        const verbExact = new Map<string, number>();
+        const verbSimpleExact = new Map<string, number>();
         const engExact = new Map<string, number[]>();
         const engPrefix = new Map<string, string[]>();
 
@@ -89,8 +96,13 @@ class GermanLexiconIndex {
           const idx = rows.length;
           rows.push({ word, norm, simple, article, pos, ipa, english, freqRank });
 
+          if (!exactCase.has(word)) exactCase.set(word, idx);
           if (!exact.has(norm)) exact.set(norm, idx);
           if (!simpleExact.has(simple)) simpleExact.set(simple, idx);
+          if (pos.toLowerCase().includes('verb')) {
+            if (!verbExact.has(norm)) verbExact.set(norm, idx);
+            if (!verbSimpleExact.has(simple)) verbSimpleExact.set(simple, idx);
+          }
 
           // Bucket by first 2 chars of both normalized (oe/ae/ue) and stripped (o/a/u) keys
           const key1 = norm.slice(0, 2);
@@ -152,8 +164,11 @@ class GermanLexiconIndex {
 
         this.rows = rows;
         this.prefixBuckets = buckets;
+        this.exactCaseMap = exactCase;
         this.exactMap = exact;
         this.simpleExactMap = simpleExact;
+        this.verbExactMap = verbExact;
+        this.verbSimpleExactMap = verbSimpleExact;
         this.englishExactMap = engExact;
         this.englishPrefixBuckets = engPrefix;
         this.loaded = true;
@@ -244,7 +259,8 @@ class GermanLexiconIndex {
     const sortedCandidates = Array.from(candidateIndices).sort((a, b) => a - b);
     for (const idx of sortedCandidates) {
       const row = this.rows[idx];
-      if (seen.has(row.word.toLowerCase())) continue;
+      const rowKey = `${row.word}::${row.pos.toLowerCase()}`;
+      if (seen.has(rowKey)) continue;
 
       const starts = row.norm.startsWith(qNorm) || row.simple.startsWith(qSimple);
       if (!starts) continue;
@@ -259,22 +275,45 @@ class GermanLexiconIndex {
       }
     }
 
+    // If user typed lowercase (e.g. "sprechen", "gehen"), surface the exact verb first ahead of gerund noun "das Sprechen"
+    const isLowercaseInput =
+      q.length > 0 && q[0] === q[0].toLowerCase() && q[0] !== q[0].toUpperCase();
+    if (isLowercaseInput) {
+      const verbHit = this.findExactRow(q, true);
+      if (verbHit) {
+        const vKey = `${verbHit.word}::${verbHit.pos.toLowerCase()}`;
+        if (!seen.has(vKey)) {
+          seen.add(vKey);
+          results.push({
+            word: verbHit.word,
+            article: verbHit.article,
+            pos: verbHit.pos || 'Verb',
+            english: verbHit.english,
+            devanagariPreview: transliterateGermanToDevanagari(verbHit.word),
+          });
+        }
+      }
+    }
+
     // Also include German stem match if user typed an inflected form like "biologisches" -> "biologisch"
     const stemMatch = this.findStemRow(q);
-    if (stemMatch && !seen.has(stemMatch.word.toLowerCase())) {
-      seen.add(stemMatch.word.toLowerCase());
-      results.push({
-        word: stemMatch.word,
-        article: stemMatch.article,
-        pos: stemMatch.pos || 'German word',
-        english: stemMatch.english,
-        devanagariPreview: transliterateGermanToDevanagari(stemMatch.word),
-      });
+    if (stemMatch) {
+      const sKey = `${stemMatch.word}::${stemMatch.pos.toLowerCase()}`;
+      if (!seen.has(sKey)) {
+        seen.add(sKey);
+        results.push({
+          word: stemMatch.word,
+          article: stemMatch.article,
+          pos: stemMatch.pos || 'German word',
+          english: stemMatch.english,
+          devanagariPreview: transliterateGermanToDevanagari(stemMatch.word),
+        });
+      }
     }
 
     for (const row of [...exactOrSingle, ...phraseMatches]) {
       if (results.length >= limit) break;
-      const key = row.word.toLowerCase();
+      const key = `${row.word}::${row.pos.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
       results.push({
@@ -289,11 +328,36 @@ class GermanLexiconIndex {
     return results.slice(0, limit);
   }
 
-  private findExactRow(word: string): RawLexiconRow | undefined {
-    const norm = normalizeGermanQuery(word);
+  private findExactRow(word: string, preferVerb = false): RawLexiconRow | undefined {
+    const trimmed = word.trim();
+    const norm = normalizeGermanQuery(trimmed);
+    const simple = stripUmlautsSimple(trimmed);
+    const isLowercaseQuery =
+      trimmed.length > 0 &&
+      trimmed[0] === trimmed[0].toLowerCase() &&
+      trimmed[0] !== trimmed[0].toUpperCase();
+
+    if (preferVerb) {
+      const vIdx1 = this.verbExactMap.get(norm);
+      if (vIdx1 !== undefined) return this.rows[vIdx1];
+      const vIdx2 = this.verbSimpleExactMap.get(simple);
+      if (vIdx2 !== undefined) return this.rows[vIdx2];
+    }
+
+    // Respect exact German capitalization first (e.g. "sprechen" -> Verb, "Sprechen" -> das Sprechen)
+    const exactCaseIdx = this.exactCaseMap.get(trimmed);
+    if (exactCaseIdx !== undefined) return this.rows[exactCaseIdx];
+
+    // If user typed lowercase without umlauts (e.g. "koennen", "mussen"), prefer the Verb over a capitalized gerund Noun
+    if (isLowercaseQuery) {
+      const vIdx1 = this.verbExactMap.get(norm);
+      if (vIdx1 !== undefined) return this.rows[vIdx1];
+      const vIdx2 = this.verbSimpleExactMap.get(simple);
+      if (vIdx2 !== undefined) return this.rows[vIdx2];
+    }
+
     const idx1 = this.exactMap.get(norm);
     if (idx1 !== undefined) return this.rows[idx1];
-    const simple = stripUmlautsSimple(word);
     const idx2 = this.simpleExactMap.get(simple);
     if (idx2 !== undefined) return this.rows[idx2];
     return undefined;
@@ -305,9 +369,15 @@ class GermanLexiconIndex {
    * to their base dictionary lemma.
    */
   private findStemRow(word: string): RawLexiconRow | undefined {
+    const presetInf = lookupPresetInfinitive(word);
+    if (presetInf && presetInf !== word.trim().toLowerCase()) {
+      const presetRow = this.findExactRow(presetInf, true);
+      if (presetRow) return presetRow;
+    }
     const candidates = generateGermanLemmaCandidates(word);
     for (const candidate of candidates) {
-      const found = this.findExactRow(candidate);
+      const looksLikeInfinitive = candidate.toLowerCase().endsWith('en') || candidate.toLowerCase().endsWith('n');
+      const found = this.findExactRow(candidate, looksLikeInfinitive);
       if (found) return found;
     }
     return undefined;

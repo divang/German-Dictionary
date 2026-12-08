@@ -1389,33 +1389,113 @@ async function startServer() {
       relatedForms: {
         type: Type.ARRAY,
         description:
-          '4 to 7 helpful related forms so the learner sees the full pattern: for verbs include the present tense conjugation (ich, du, er/sie/es, wir, ihr, sie/Sie) plus Perfekt; for nouns include plural + 2-3 related compounds/word-family words; for adjectives include comparative/superlative/declined examples.',
+          '4 to 7 helpful related forms so the learner sees the full pattern: for verbs include Perfekt, Präteritum, Imperativ, and related noun/word-family forms (since present-tense pronouns go in presentConjugation); for nouns include plural + 2-3 related compounds/word-family words; for adjectives include comparative/superlative/declined examples.',
         items: {
           type: Type.OBJECT,
           properties: {
             label: {
               type: Type.STRING,
-              description: 'Short label, e.g. "ich", "du (this form)", "er/sie/es", "wir", "ihr", "sie / Sie", "Perfekt", "Plural", "Verb form", or "Related compound".',
+              description: 'Short label, e.g. "Perfekt", "Präteritum", "Imperativ", "Plural", "Verb form", or "Related compound".',
             },
             german: {
               type: Type.STRING,
-              description: 'German form (e.g. "du naschst", "ich nasche", "hat genascht", "die Wasserflaschen").',
+              description: 'German form (e.g. "hat genascht", "naschte", "die Nascherei", "die Wasserflaschen").',
             },
             devanagari: {
               type: Type.STRING,
-              description: 'Devanagari pronunciation of this German form (e.g. "डू नाश्स्ट").',
+              description: 'Devanagari pronunciation of this German form (e.g. "हाट गे-नाश्ट").',
             },
             meaning: {
               type: Type.STRING,
-              description: 'Short English meaning (e.g. "you snack / nibble").',
+              description: 'Short English meaning (e.g. "has snacked / nibbled").',
             },
             isCurrent: {
               type: Type.BOOLEAN,
-              description: 'True ONLY for the item matching the exact word the user searched (e.g. "du naschst" when searching "Naschst").',
+              description: 'True ONLY for the item matching the exact word the user searched.',
             },
           },
           required: ['label', 'german', 'devanagari', 'meaning', 'isCurrent'],
         },
+      },
+      presentConjugation: {
+        type: Type.OBJECT,
+        description:
+          'When the searched word is ANY German verb (infinitive, conjugated form, modal, auxiliary, reflexive, or separable verb), set isVerb=true and return the complete Present Tense (Präsens) conjugation table for ALL 6 German pronoun slots in exact order: ich, du, er / sie / es, wir, ihr, sie / Sie. For non-verbs (nouns, adjectives, adverbs, interjections, numbers), set isVerb=false, infinitive="", verbTypeLabel="", stemNote="", rows=[].',
+        properties: {
+          isVerb: {
+            type: Type.BOOLEAN,
+            description: 'True ONLY if the searched word is a German verb or conjugated verb form; false for nouns/adjectives/other parts of speech.',
+          },
+          infinitive: {
+            type: Type.STRING,
+            description: 'Lowercase German infinitive verb (e.g. "naschen", "sprechen", "aufstehen", "sein"), or empty string if isVerb=false.',
+          },
+          verbTypeLabel: {
+            type: Type.STRING,
+            description: 'Short verb pattern badge (e.g. "Regular Verb", "Stem-Changing Verb (e → i)", "Modal Verb", "Irregular Verb", "Separable Verb (auf | stehen)"), or empty string if isVerb=false.',
+          },
+          stemNote: {
+            type: Type.STRING,
+            description: '1 short sentence noting the stem, vowel shift, or separable prefix rule in present tense, or empty string if isVerb=false.',
+          },
+          rows: {
+            type: Type.ARRAY,
+            description: 'Exactly 6 rows when isVerb=true in exact order: ich, du, er / sie / es, wir, ihr, sie / Sie. Empty array when isVerb=false.',
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                pronoun: {
+                  type: Type.STRING,
+                  description: 'Must be one of: "ich", "du", "er / sie / es", "wir", "ihr", "sie / Sie".',
+                },
+                conjugatedForm: {
+                  type: Type.STRING,
+                  description: 'Present tense conjugated verb form (for separable verbs show split form like "stehe … auf").',
+                },
+                spokenGerman: {
+                  type: Type.STRING,
+                  description: 'Clean speakable German phrase for TTS without slashes or ellipses (e.g. "ich nasche", "du naschst", "er nascht", "wir naschen", "ihr nascht", "Sie naschen", or "ich stehe auf").',
+                },
+                endingCue: {
+                  type: Type.STRING,
+                  description: 'Short ending or shift label (e.g. "-e", "-st", "e → i + -st", "-t", "-en", "irregular", "-e + auf").',
+                },
+                devanagari: {
+                  type: Type.STRING,
+                  description: 'Accurate Devanagari Hindi pronunciation of spokenGerman (e.g. "इश्य ना-शे", "डू नाश्स्ट").',
+                },
+                englishMeaning: {
+                  type: Type.STRING,
+                  description: 'Short English meaning for this pronoun (e.g. "I snack", "you snack", "he/she/it snacks").',
+                },
+                hindiMeaning: {
+                  type: Type.STRING,
+                  description: 'Natural everyday Hindi meaning in Devanagari for this pronoun (e.g. "मैं चखता हूँ", "तुम चखते हो", "वह चखता है").',
+                },
+                isCurrent: {
+                  type: Type.BOOLEAN,
+                  description: 'True ONLY if this conjugated form matches the exact conjugated word the user searched (false when the user searched the base infinitive).',
+                },
+                isIrregular: {
+                  type: Type.BOOLEAN,
+                  description: 'True if this specific row has an irregular stem vowel change or irregular form (e.g. du sprichst, ich bin, ich kann).',
+                },
+              },
+              required: [
+                'pronoun',
+                'conjugatedForm',
+                'spokenGerman',
+                'endingCue',
+                'devanagari',
+                'englishMeaning',
+                'hindiMeaning',
+                'isCurrent',
+                'isIrregular',
+              ],
+            },
+          },
+        },
+        required: ['isVerb', 'infinitive', 'verbTypeLabel', 'stemNote', 'rows'],
       },
     },
     required: [
@@ -1429,6 +1509,7 @@ async function startServer() {
       'parts',
       'steps',
       'relatedForms',
+      'presentConjugation',
     ],
   };
 
@@ -1448,7 +1529,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `v2::${article.toLowerCase()}::${word.toLowerCase()}`;
+    const cacheKey = `v3::${article.toLowerCase()}::${word.toLowerCase()}`;
     const cached = wordFormationCache.get(cacheKey);
     if (cached) {
       res.json({ formation: cached, cached: true });
@@ -1467,29 +1548,34 @@ async function startServer() {
       `Give a detailed, learner-friendly morphological breakdown of how the German word "${article ? `${article} ` : ''}${word}"${partOfSpeech ? ` [${partOfSpeech}]` : ''}${englishMeaning && !englishMeaning.toLowerCase().includes('looked up via phonetic') ? ` (${englishMeaning})` : ''} is formed, written for a native Hindi speaker learning German.`,
       '',
       'Follow these exact patterns depending on what kind of German word it is:',
-      '1) CONJUGATED VERB (e.g. "Naschst", "spielst", "sprichst", "gegessen", "arbeitete"):',
-      '   - formationType: "verb-conjugation", isCompoundOrDerived: true.',
-      '   - baseForm: the infinitive verb (e.g. "naschen", "Regular Verb (Infinitive)", "to snack on sweets, to nibble", हिंदी "मीठा चखना / चुपके से खाना", "ना-शन").',
-      '   - parts: split into the verb stem (e.g. german: "nasch-", lookupWord: "naschen", role: "verb stem", speakable: true) + the inflectional ending (e.g. german: "-st", lookupWord: "", role: "verb ending", meaning: "2nd person singular (du) present tense ending", speakable: false). For past participles like "genascht", split into "ge-" + "nasch-" + "-t".',
-      '   - steps: Step 1 Start with infinitive (naschen) → Step 2 Drop -en to get the stem (nasch-) → Step 3 Add personal ending -st for du (present tense) → du naschst → Step 4 Pronunciation/spelling check (sch + st = नाश्स्ट).',
-      '   - relatedForms: full present tense conjugation (ich, du [isCurrent: true], er/sie/es, wir, ihr, sie/Sie) + Perfekt (hat genascht).',
+      '1) VERB (INFINITIVE OR CONJUGATED, e.g. "naschen", "Naschst", "spielst", "sprechen", "sprichst", "sein", "gehen", "arbeiten", "aufstehen"):',
+      '   - ALWAYS populate presentConjugation with isVerb=true and ALL 6 German present-tense pronoun rows in exact order: "ich", "du", "er / sie / es", "wir", "ihr", "sie / Sie".',
+      '   - Include natural spokenGerman (e.g. "er spricht", "Sie sprechen", "ich stehe auf"), accurate Devanagari pronunciation, English meaning, and natural Devanagari Hindi meaning for every pronoun row.',
+      '   - For conjugated forms like "Naschst" or "sprichst": formationType: "verb-conjugation", isCompoundOrDerived: true, mark the matching pronoun row with isCurrent=true, and set baseForm to the infinitive.',
+      '   - For base infinitives like "gehen" or "naschen": set isCurrent=false on all rows and show the stem + "-en" breakdown.',
+      '   - In relatedForms for verbs, provide extra non-present forms like Perfekt, Präteritum, Imperativ, and related nouns/compounds.',
       '2) COMPOUND WORD (e.g. "Wasserflasche", "Schlafzimmer", "Krankenhaus"):',
+      '   - presentConjugation.isVerb = false (rows = []).',
       '   - formationType: "compound", isCompoundOrDerived: true.',
       '   - parts: each building-block word with canonical lookupWord, gender article/label, Hindi meaning, Devanagari sound, plus any linking letter (-s-/-n-) if present.',
       '   - steps: show each component, any linking letter, and why the LAST noun determines the gender article (die Wasserflasche).',
       '   - relatedForms: Plural + 3-4 related compounds sharing the same components.',
       '3) PREFIX / SUFFIX DERIVATION (e.g. "Entschuldigung", "Freundlichkeit", "Brötchen"):',
+      '   - presentConjugation.isVerb = false (unless it is a derived verb).',
       '   - formationType: "derived", isCompoundOrDerived: true.',
       '   - parts: prefix + root + suffix clearly separated (e.g. "ent-" + "Schuld" + "-igung", or "Brot" + "-chen" with umlaut shift o → ö).',
       '   - steps: show prefix meaning, root word, suffix rule (e.g. -ung nouns are ALWAYS feminine "die", -chen nouns are ALWAYS neuter "das").',
       '   - relatedForms: word family (verb, noun, adjective, plural).',
       '4) SEPARABLE VERB (e.g. "aufstehen", "stehst auf", "einkaufen"):',
+      '   - ALWAYS populate presentConjugation with isVerb=true and split forms like "stehe … auf" (spokenGerman: "ich stehe auf").',
       '   - formationType: "separable-verb", isCompoundOrDerived: true.',
-      '   - Show separable prefix + base verb, how it splits in present tense sentences, and full related forms.',
+      '   - Show separable prefix + base verb, how it splits in present tense sentences, and Perfekt/related forms.',
       '5) PLURAL / CASE / ADJECTIVE INFLECTION (e.g. "Häuser", "biologisches", "Kindern"):',
+      '   - presentConjugation.isVerb = false (rows = []).',
       '   - formationType: "inflection", isCompoundOrDerived: true.',
       '   - Show baseForm (Haus / biologisch / Kind), stem + umlaut/ending change, step-by-step rule, and related declension/plural forms.',
       '6) BASE ROOT / LOANWORD (e.g. "Friseur", "Apfel", "Haus"):',
+      '   - presentConjugation.isVerb = false (rows = []).',
       '   - formationType: "base-word", isCompoundOrDerived: false.',
       '   - Explain its root/etymology (e.g. French loanword friser + -eur), step-by-step origin/gender clue, and 4-5 common word-family / plural / compound forms.',
       '',

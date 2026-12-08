@@ -103,6 +103,33 @@ export interface WordFormationRelatedForm {
   isCurrent?: boolean;
 }
 
+export type PronounKey = 'ich' | 'du' | 'er-sie-es' | 'wir' | 'ihr' | 'sie-Sie';
+
+export interface VerbConjugationRow {
+  pronounKey: PronounKey;
+  pronoun: string;
+  pronounDevanagari: string;
+  pronounEnglish: string;
+  pronounHindi: string;
+  conjugatedForm: string;
+  spokenGerman: string;
+  endingCue: string;
+  devanagari: string;
+  englishMeaning?: string;
+  hindiMeaning?: string;
+  isCurrent?: boolean;
+  isIrregular?: boolean;
+}
+
+export interface VerbPresentConjugation {
+  isVerb: boolean;
+  infinitive: string;
+  verbTypeLabel: string;
+  stemNote?: string;
+  rows: VerbConjugationRow[];
+  source?: 'deterministic' | 'ai';
+}
+
 export interface WordFormation {
   isCompoundOrDerived: boolean;
   formationType?: WordFormationType;
@@ -114,6 +141,7 @@ export interface WordFormation {
   parts: WordFormationPart[];
   steps?: WordFormationStep[];
   relatedForms?: WordFormationRelatedForm[];
+  presentConjugation?: VerbPresentConjugation;
 }
 
 export interface DictionaryEntry {

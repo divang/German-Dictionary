@@ -3,6 +3,7 @@ import { Shuffle } from 'lucide-react';
 export type AppView =
   | 'abc-songs'
   | 'numbers'
+  | 'ipa-series'
   | 'dictionary'
   | 'en-to-de'
   | 'basics'
@@ -25,6 +26,7 @@ export function Header({ activeView, savedCount, onNavigate, onRandomWord }: Hea
   const navItems: { id: AppView; label: string }[] = [
     { id: 'abc-songs', label: 'ABC Songs' },
     { id: 'numbers', label: 'Numbers' },
+    { id: 'ipa-series', label: 'IPA Lab' },
     { id: 'dictionary', label: 'Dictionary' },
     { id: 'en-to-de', label: 'EN → DE' },
     { id: 'basics', label: 'Basics' },
@@ -52,7 +54,7 @@ export function Header({ activeView, savedCount, onNavigate, onRandomWord }: Hea
         {/* Zone 2: Concise single-line text navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-2 xl:gap-2.5 text-[12px] xl:text-[13px] font-medium"
+          className="hidden lg:flex items-center gap-1.5 xl:gap-2.5 text-[11.5px] xl:text-[12.5px] font-medium"
         >
           {navItems.map((item) => {
             const isActive = activeView === item.id;

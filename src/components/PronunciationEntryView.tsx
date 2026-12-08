@@ -20,8 +20,13 @@ import { getDifficultyMeta } from '../utils/dictionary';
 import { playGermanAudio } from '../utils/audioPlayer';
 import { resolveSyllableAudioTarget } from '../utils/voiceSelection';
 import { normalizeWordFormation } from '../utils/wordFormation';
+import {
+  filterNonDuplicateVerbRelatedForms,
+  resolveVerbPresentConjugation,
+} from '../utils/verbConjugation';
 import { SpeakCheckButton } from '../context/PronunciationCheckContext';
 import { ArticulationDiagram } from './ArticulationDiagram';
+import { VerbPresentTable } from './VerbPresentTable';
 
 const clientWordFormationCache = new Map<string, WordFormation>();
 
@@ -61,7 +66,7 @@ export function PronunciationEntryView({
   const [audioNotice, setAudioNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const formationCacheKey = `v2::${(entry.article ?? '').toLowerCase()}::${entry.word.toLowerCase()}`;
+  const formationCacheKey = `v3::${(entry.article ?? '').toLowerCase()}::${entry.word.toLowerCase()}`;
   const [wordFormation, setWordFormation] = useState<WordFormation | null>(
     () => entry.wordFormation ?? clientWordFormationCache.get(formationCacheKey) ?? null,
   );
@@ -154,6 +159,11 @@ export function PronunciationEntryView({
   const activeSyllable = entry.syllables[selectedSyllableIdx] ?? entry.syllables[0];
   const sentenceList =
     entry.examples && entry.examples.length > 0 ? entry.examples : [entry.example];
+  const presentConjugation = resolveVerbPresentConjugation(entry, wordFormation);
+  const visibleRelatedForms = filterNonDuplicateVerbRelatedForms(
+    wordFormation?.relatedForms,
+    Boolean(presentConjugation),
+  );
 
   const handlePlay = async (text: string, key: string, slow: boolean, ipa?: string) => {
     setPlayingKey(key);
@@ -171,6 +181,16 @@ export function PronunciationEntryView({
       `Pronunciation: ${entry.devanagariFull} (${entry.romanizedFull}) · ${entry.ipa}`,
       entry.stressSummary,
       entry.originNote,
+      ...(presentConjugation
+        ? [
+            '',
+            `Present Tense Conjugation (${presentConjugation.infinitive} · ${presentConjugation.verbTypeLabel}):`,
+            ...presentConjugation.rows.map(
+              (r) =>
+                `• ${r.pronoun} ${r.conjugatedForm} (${r.devanagari})${r.englishMeaning ? ` — ${r.englishMeaning}` : ''}${r.hindiMeaning ? ` · ${r.hindiMeaning}` : ''}`,
+            ),
+          ]
+        : []),
       ...(wordFormation
         ? [
             '',
@@ -442,6 +462,18 @@ export function PronunciationEntryView({
           <p>{entry.originNote}</p>
         </div>
       </section>
+
+      {/* Present Tense Verb Conjugation Table (Präsens) — shown whenever the searched word is a verb */}
+      {presentConjugation && (
+        <VerbPresentTable
+          conjugation={presentConjugation}
+          searchedWord={entry.word}
+          playingKey={playingKey}
+          isEnrichingAi={isLoadingFormation}
+          onPlay={(text, key, slow) => handlePlay(text, key, slow)}
+          onLookupInfinitive={onLookupPhrase}
+        />
+      )}
 
       {/* Detailed Word Formation: Base Lemma, Building Blocks, Step-by-Step Build, Grammar Rule & Related Forms */}
       {(isLoadingFormation || formationError || (wordFormation && wordFormation.parts.length > 0)) && (
@@ -761,21 +793,23 @@ export function PronunciationEntryView({
                 )}
 
                 {/* Related Forms / Conjugation Grid */}
-                {wordFormation.relatedForms && wordFormation.relatedForms.length > 0 && (
+                {visibleRelatedForms.length > 0 && (
                   <div className="bg-white border border-slate-200 rounded-xl p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        {wordFormation.formationType === 'verb-conjugation' ||
-                        wordFormation.formationType === 'separable-verb'
-                          ? 'Full Verb Conjugation & Key Forms'
-                          : 'Plural & Related Word Family'}
+                        {presentConjugation
+                          ? 'Other Verb Tenses & Related Word Family'
+                          : wordFormation.formationType === 'verb-conjugation' ||
+                              wordFormation.formationType === 'separable-verb'
+                            ? 'Full Verb Conjugation & Key Forms'
+                            : 'Plural & Related Word Family'}
                       </h3>
                       <span className="text-[11px] text-slate-500">
                         Tap Listen to compare how each form sounds
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {wordFormation.relatedForms.map((form, idx) => {
+                      {visibleRelatedForms.map((form, idx) => {
                         const relKey = `rel-form-${idx}-${form.german}`;
                         return (
                           <div

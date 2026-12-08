@@ -7,6 +7,7 @@ import type {
   WordFormationType,
 } from '../types/dictionary';
 import { stripArticleAndPunctuation } from './sentenceTranslator';
+import { normalizePresentConjugation } from './verbConjugation';
 
 const VALID_ARTICLES = new Set(['der', 'die', 'das']);
 
@@ -329,6 +330,7 @@ export function normalizeWordFormation(
   const baseForm = normalizeBaseForm(raw?.baseForm);
   const steps = normalizeSteps(raw?.steps);
   const relatedForms = normalizeRelatedForms(raw?.relatedForms, fallbackWord);
+  const presentConjugation = normalizePresentConjugation(raw?.presentConjugation, fallbackWord);
 
   const rawType = String(raw?.formationType ?? '').trim().toLowerCase() as WordFormationType;
   const formationType: WordFormationType = VALID_FORMATION_TYPES.has(rawType)
@@ -368,5 +370,6 @@ export function normalizeWordFormation(
     parts: boundedParts,
     steps: steps.length > 0 ? steps : undefined,
     relatedForms: relatedForms.length > 0 ? relatedForms : undefined,
+    presentConjugation,
   };
 }

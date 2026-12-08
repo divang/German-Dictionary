@@ -8,6 +8,7 @@ import { BasicsHubView } from './components/BasicsHubView';
 import { EnglishToGermanView } from './components/EnglishToGermanView';
 import { GrammarHubView } from './components/GrammarHubView';
 import { Header, type AppView } from './components/Header';
+import { IpaSeriesView } from './components/IpaSeriesView';
 import { NearbyGermanView } from './components/NearbyGermanView';
 import { NumbersVideoTabView } from './components/NumbersVideoTabView';
 import {
@@ -927,6 +928,7 @@ export default function App() {
   const mobileTabs: { id: AppView; label: string }[] = [
     { id: 'abc-songs', label: 'ABC Songs' },
     { id: 'numbers', label: 'Numbers' },
+    { id: 'ipa-series', label: 'IPA Lab' },
     { id: 'dictionary', label: 'Dictionary' },
     { id: 'en-to-de', label: 'English → German' },
     { id: 'basics', label: 'Basics' },
@@ -999,6 +1001,19 @@ export default function App() {
 
         {activeView === 'numbers' && (
           <NumbersVideoTabView
+            onLookupWordInDictionary={(word) => {
+              setQuery(word);
+              void handleDictionaryLookup(word);
+            }}
+            onOpenInVideoCinema={(videoId) => {
+              setCinemaPendingVideoId(videoId);
+              setActiveView('video-cinema');
+            }}
+          />
+        )}
+
+        {activeView === 'ipa-series' && (
+          <IpaSeriesView
             onLookupWordInDictionary={(word) => {
               setQuery(word);
               void handleDictionaryLookup(word);
